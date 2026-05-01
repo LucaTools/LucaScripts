@@ -27,6 +27,9 @@ POST_CHECKOUT_HOOK_URL="https://raw.githubusercontent.com/LucaTools/LucaScripts/
 
 trap 'printf "\n❌ Installation interrupted.\n"; exit 130' INT
 
+TEMP_DIR=$(mktemp -d)
+trap 'rm -rf "$TEMP_DIR"' EXIT
+
 # Build curl options for GitHub API requests.
 # If GITHUB_TOKEN is set, include it as a Bearer token to avoid rate limiting
 # (5000 req/hr authenticated vs. 60 req/hr unauthenticated).
@@ -173,7 +176,7 @@ fi
 echo "📥 Downloading $TOOL_NAME ($REQUIRED_EXECUTABLE_VERSION)..."
 
 # Download the appropriate version for the detected OS
-curl -LSsf --output "./$TEMP_EXECUTABLE_ZIP_FILENAME" \
+curl -LSsf --output "$TEMP_DIR/$TEMP_EXECUTABLE_ZIP_FILENAME" \
     "$REPOSITORY_URL/releases/download/$REQUIRED_EXECUTABLE_VERSION/$TEMP_EXECUTABLE_ZIP_FILENAME"
 
 DOWNLOAD_SUCCESS=$?
@@ -192,17 +195,12 @@ echo "✅ Download completed successfully"
 echo "📦 Extracting $TEMP_EXECUTABLE_ZIP_FILENAME..."
 
 # Extract the downloaded zip file quietly
-if ! unzip -o -qq "./$TEMP_EXECUTABLE_ZIP_FILENAME" -d ./; then
+if ! unzip -o -qq "$TEMP_DIR/$TEMP_EXECUTABLE_ZIP_FILENAME" -d "$TEMP_DIR"; then
     echo "❌ ERROR: Failed to extract $TEMP_EXECUTABLE_ZIP_FILENAME"
-    rm -f "./$TEMP_EXECUTABLE_ZIP_FILENAME"
     exit 1
 fi
 
 echo "✅ Extraction completed"
-
-# Clean up the downloaded zip file
-rm "./$TEMP_EXECUTABLE_ZIP_FILENAME"
-echo "🧹 Cleaned up temporary files"
 
 # =============================================================================
 # SYSTEM INSTALLATION WITH PRIVILEGE HANDLING
@@ -237,10 +235,10 @@ fi
 # Move the executable to the install directory and make it executable
 # The zip may contain either 'Luca' (uppercase) or 'luca' (lowercase) depending on the release
 echo "🚀 Installing $TOOL_NAME to $INSTALL_DIR..."
-if [ -f "$TOOL_NAME" ]; then
-    EXTRACTED_BIN="$TOOL_NAME"
-elif [ -f "$BIN_NAME" ]; then
-    EXTRACTED_BIN="$BIN_NAME"
+if [ -f "$TEMP_DIR/$TOOL_NAME" ]; then
+    EXTRACTED_BIN="$TEMP_DIR/$TOOL_NAME"
+elif [ -f "$TEMP_DIR/$BIN_NAME" ]; then
+    EXTRACTED_BIN="$TEMP_DIR/$BIN_NAME"
 else
     echo "❌ ERROR: Could not find extracted binary (expected '$TOOL_NAME' or '$BIN_NAME')"
     exit 1

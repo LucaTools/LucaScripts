@@ -1,13 +1,22 @@
 #!/usr/bin/env bash
-# Mock unzip - creates a fake Luca binary in the current directory
+# Mock unzip - creates a fake Luca binary in the destination directory
 
 echo "unzip $*" >> "${MOCK_CALL_LOG:-/dev/null}"
 
+# Parse the -d <dest> argument
+DEST_DIR="."
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -d) DEST_DIR="$2"; shift 2 ;;
+        *)  shift ;;
+    esac
+done
+
 case "${MOCK_UNZIP_BEHAVIOR:-success}" in
     success)
-        # Create a fake Luca executable (install.sh looks for ./Luca)
-        printf '#!/usr/bin/env bash\necho "%s"\n' "${MOCK_LUCA_VERSION:-v2.0.0}" > "./Luca"
-        chmod +x "./Luca"
+        # Create a fake Luca executable in the destination directory
+        printf '#!/usr/bin/env bash\necho "%s"\n' "${MOCK_LUCA_VERSION:-v2.0.0}" > "$DEST_DIR/Luca"
+        chmod +x "$DEST_DIR/Luca"
         exit 0
         ;;
     fail)

@@ -38,11 +38,41 @@ update_path() {
   local tool_bin_dir="$(pwd)/$TOOL_FOLDER/tools"
   local current_pwd="$(pwd)"
 
-  # Only proceed if the tool directory exists in the current directory
+  # Always clean up stale .luca/tools entries from PATH first.
+  # This must run even when the current directory has .luca/tools, so that
+  # switching between two projects doesn't accumulate both entries in PATH.
+  if [[ ":$PATH:" == *"/$TOOL_FOLDER/tools:"* ]]; then
+    local p
+    local new_path=""
+    local current_path="$PATH"
+
+    while [ -n "$current_path" ]; do
+      p="${current_path%%:*}"
+
+      if [ "$current_path" = "$p" ]; then
+        current_path=""
+      else
+        current_path="${current_path#*:}"
+      fi
+
+      if [[ "$p" == *"/$TOOL_FOLDER/tools" ]]; then
+        # Keep only entries whose project root matches the current directory
+        local project_root="${p%/$TOOL_FOLDER/tools}"
+        if [[ "$current_pwd" == "$project_root" || "$current_pwd" == "$project_root/"* ]]; then
+          new_path="${new_path:+$new_path:}$p"
+        fi
+      else
+        new_path="${new_path:+$new_path:}$p"
+      fi
+    done
+    export PATH="$new_path"
+  fi
+
+  # Add the current directory's tool_bin_dir if it exists and isn't already in PATH
   if [ -d "$tool_bin_dir" ]; then
     # Check if tool_bin_dir is already in PATH to avoid duplicates
     case ":$PATH:" in
-      *":$tool_bin_dir:"*) 
+      *":$tool_bin_dir:"*)
         # Already in PATH, do nothing (idempotent behavior)
         return 0
         ;;
@@ -53,39 +83,6 @@ update_path() {
         # echo "$TOOL_NAME: Added $tool_bin_dir to PATH"
         ;;
     esac
-  else
-    # Current directory doesn't have .luca/tools
-    # Check if there are any .luca/tools entries in PATH that should be cleaned up
-    if [[ ":$PATH:" == *"/$TOOL_FOLDER/tools:"* ]]; then
-      local p
-      local new_path=""
-      local current_path="$PATH"
-      
-      while [ -n "$current_path" ]; do
-        p="${current_path%%:*}"
-        
-        if [ "$current_path" = "$p" ]; then
-            current_path=""
-        else
-            current_path="${current_path#*:}"
-        fi
-
-        if [[ "$p" == *"/$TOOL_FOLDER/tools" ]]; then
-          # This is a tool directory entry - check if we should keep it
-          # Get the project root (parent of .luca/tools)
-          local project_root="${p%/$TOOL_FOLDER/tools}"
-          # Keep this entry if current directory is the project root or a subdirectory of it
-          if [[ "$current_pwd" == "$project_root" || "$current_pwd" == "$project_root/"* ]]; then
-            new_path="${new_path:+$new_path:}$p"
-          fi
-          # Otherwise, skip this entry (effectively removing it from PATH)
-        else
-          # Not a tool directory, keep it in PATH
-          new_path="${new_path:+$new_path:}$p"
-        fi
-      done
-      export PATH="$new_path"
-    fi
   fi
 }
 

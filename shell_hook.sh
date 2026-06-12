@@ -37,9 +37,11 @@ update_path() {
   # Walk up the directory tree to find the nearest ancestor with .luca/tools.
   # This allows navigating directly into a project subdirectory and still
   # picking up the project's tools without having to visit the root first.
+  # Stop at $HOME (exclusive): $HOME/.luca/tools is the global Luca installation
+  # and must not be treated as a project-specific tools directory.
   local tool_bin_dir=""
   local dir="$(pwd)"
-  while [ "$dir" != "/" ]; do
+  while [ "$dir" != "/" ] && [ "$dir" != "$HOME" ]; do
     if [ -d "$dir/$TOOL_FOLDER/tools" ]; then
       tool_bin_dir="$dir/$TOOL_FOLDER/tools"
       break

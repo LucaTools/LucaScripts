@@ -34,13 +34,21 @@ TOOL_FOLDER=".luca"
 # It is designed to be idempotent and prevent PATH duplication.
 # When navigating to subdirectories of a project, it keeps the project's tool path in PATH.
 update_path() {
-  # Look for the active tools directory in the current location
-  local tool_bin_dir="$(pwd)/$TOOL_FOLDER/tools"
-  local current_pwd="$(pwd)"
+  # Walk up the directory tree to find the nearest ancestor with .luca/tools.
+  # This allows navigating directly into a project subdirectory and still
+  # picking up the project's tools without having to visit the root first.
+  local tool_bin_dir=""
+  local dir="$(pwd)"
+  while [ "$dir" != "/" ]; do
+    if [ -d "$dir/$TOOL_FOLDER/tools" ]; then
+      tool_bin_dir="$dir/$TOOL_FOLDER/tools"
+      break
+    fi
+    dir="$(dirname "$dir")"
+  done
 
   # Always clean up stale .luca/tools entries from PATH first.
-  # This must run even when the current directory has .luca/tools, so that
-  # switching between two projects doesn't accumulate both entries in PATH.
+  # Keep only the entry that matches the one we just resolved (if any).
   if [[ ":$PATH:" == *"/$TOOL_FOLDER/tools:"* ]]; then
     local p
     local new_path=""
@@ -56,9 +64,8 @@ update_path() {
       fi
 
       if [[ "$p" == *"/$TOOL_FOLDER/tools" ]]; then
-        # Keep only entries whose project root matches the current directory
-        local project_root="${p%/$TOOL_FOLDER/tools}"
-        if [[ "$current_pwd" == "$project_root" || "$current_pwd" == "$project_root/"* ]]; then
+        # Keep only the entry for the currently active project
+        if [ "$p" = "$tool_bin_dir" ]; then
           new_path="${new_path:+$new_path:}$p"
         fi
       else
@@ -68,16 +75,13 @@ update_path() {
     export PATH="$new_path"
   fi
 
-  # Add the current directory's tool_bin_dir if it exists and isn't already in PATH
-  if [ -d "$tool_bin_dir" ]; then
-    # Check if tool_bin_dir is already in PATH to avoid duplicates
+  # Add the resolved tool_bin_dir if it isn't already in PATH
+  if [ -n "$tool_bin_dir" ]; then
     case ":$PATH:" in
       *":$tool_bin_dir:"*)
         # Already in PATH, do nothing (idempotent behavior)
-        return 0
         ;;
       *)
-        # Not in PATH, add it to the front for priority
         export PATH="$tool_bin_dir:$PATH"
         # Optional: Uncomment the line below for debugging
         # echo "$TOOL_NAME: Added $tool_bin_dir to PATH"

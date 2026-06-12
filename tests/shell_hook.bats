@@ -86,7 +86,7 @@ setup() {
     refute_output --partial "$project_a/.luca/tools"
 }
 
-@test "update_path: keeps .luca/tools entry when in subdirectory of project" {
+@test "update_path: keeps .luca/tools entry when navigating into a project subdirectory" {
     local project="$BATS_TEST_TMPDIR/myproject"
     local subdir="$project/src/lib"
     mkdir -p "$project/.luca/tools" "$subdir"
@@ -97,6 +97,24 @@ setup() {
         cd '$project'
         source '$REPO_ROOT/shell_hook.sh'
         update_path
+        cd '$subdir'
+        update_path
+        echo \"\$PATH\"
+    "
+
+    assert_output --partial "$project/.luca/tools"
+}
+
+@test "update_path: adds .luca/tools when entering a project subdirectory directly" {
+    local project="$BATS_TEST_TMPDIR/myproject"
+    local subdir="$project/src/lib"
+    mkdir -p "$project/.luca/tools" "$subdir"
+
+    run bash -c "
+        export HOME='$TEST_HOME'
+        export SHELL=/bin/bash
+        source '$REPO_ROOT/shell_hook.sh'
+        # Navigate directly into a subdir without visiting the project root first
         cd '$subdir'
         update_path
         echo \"\$PATH\"

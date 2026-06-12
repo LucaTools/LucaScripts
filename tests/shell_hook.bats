@@ -86,7 +86,7 @@ setup() {
     refute_output --partial "$project_a/.luca/tools"
 }
 
-@test "update_path: keeps .luca/tools entry when in subdirectory of project" {
+@test "update_path: keeps .luca/tools entry when navigating into a project subdirectory" {
     local project="$BATS_TEST_TMPDIR/myproject"
     local subdir="$project/src/lib"
     mkdir -p "$project/.luca/tools" "$subdir"
@@ -103,6 +103,97 @@ setup() {
     "
 
     assert_output --partial "$project/.luca/tools"
+}
+
+@test "update_path: adds .luca/tools when entering a project subdirectory directly" {
+    local project="$BATS_TEST_TMPDIR/myproject"
+    local subdir="$project/src/lib"
+    mkdir -p "$project/.luca/tools" "$subdir"
+
+    run bash -c "
+        export HOME='$TEST_HOME'
+        export SHELL=/bin/bash
+        source '$REPO_ROOT/shell_hook.sh'
+        # Navigate directly into a subdir without visiting the project root first
+        cd '$subdir'
+        update_path
+        echo \"\$PATH\"
+    "
+
+    assert_output --partial "$project/.luca/tools"
+}
+
+@test "update_path: replaces entry when switching between two projects with .luca/tools" {
+    local project_a="$BATS_TEST_TMPDIR/project_a"
+    local project_b="$BATS_TEST_TMPDIR/project_b"
+    mkdir -p "$project_a/.luca/tools" "$project_b/.luca/tools"
+
+    run bash -c "
+        export HOME='$TEST_HOME'
+        export SHELL=/bin/bash
+        source '$REPO_ROOT/shell_hook.sh'
+        cd '$project_a' && update_path
+        cd '$project_b' && update_path
+        echo \"\$PATH\"
+    "
+
+    assert_output --partial "$project_b/.luca/tools"
+    refute_output --partial "$project_a/.luca/tools"
+}
+
+@test "update_path: switching back to first project removes second project entry" {
+    local project_a="$BATS_TEST_TMPDIR/project_a"
+    local project_b="$BATS_TEST_TMPDIR/project_b"
+    mkdir -p "$project_a/.luca/tools" "$project_b/.luca/tools"
+
+    run bash -c "
+        export HOME='$TEST_HOME'
+        export SHELL=/bin/bash
+        source '$REPO_ROOT/shell_hook.sh'
+        cd '$project_a' && update_path
+        cd '$project_b' && update_path
+        cd '$project_a' && update_path
+        echo \"\$PATH\"
+    "
+
+    assert_output --partial "$project_a/.luca/tools"
+    refute_output --partial "$project_b/.luca/tools"
+}
+
+@test "update_path: does not add HOME/.luca/tools when in a non-project directory under HOME" {
+    # $HOME/.luca/tools is always present (global Luca installation) and must be ignored
+    mkdir -p "$TEST_HOME/.luca/tools"
+    local plain_dir="$TEST_HOME/documents"
+    mkdir -p "$plain_dir"
+
+    run bash -c "
+        export HOME='$TEST_HOME'
+        export SHELL=/bin/bash
+        source '$REPO_ROOT/shell_hook.sh'
+        cd '$plain_dir'
+        update_path
+        echo \"\$PATH\"
+    "
+
+    refute_output --partial "$TEST_HOME/.luca/tools"
+}
+
+@test "update_path: project inside HOME is found but HOME/.luca/tools is not added" {
+    mkdir -p "$TEST_HOME/.luca/tools"
+    local project="$TEST_HOME/projects/myapp"
+    mkdir -p "$project/.luca/tools" "$project/src"
+
+    run bash -c "
+        export HOME='$TEST_HOME'
+        export SHELL=/bin/bash
+        source '$REPO_ROOT/shell_hook.sh'
+        cd '$project/src'
+        update_path
+        echo \"\$PATH\"
+    "
+
+    assert_output --partial "$project/.luca/tools"
+    refute_output --partial "$TEST_HOME/.luca/tools"
 }
 
 @test "update_path: non-luca PATH entries are never removed" {

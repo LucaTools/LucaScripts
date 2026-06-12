@@ -86,7 +86,7 @@ setup() {
     fi
 }
 
-@test "luca absent: curl called to install when luca not in PATH" {
+@test "luca absent, no-tty: skips installation with informative message and exits 0" {
     cp "$FIXTURE_DIR/Lucafile" "$FAKE_REPO/Lucafile"
     # Build a PATH that has git/curl mocks but NOT luca
     local no_luca_bin="$BATS_TEST_TMPDIR/no_luca_bin"
@@ -95,11 +95,15 @@ setup() {
         ln -sf "$TESTS_DIR/test_helper/mocks/$mock" "$no_luca_bin/$mock"
     done
 
-    # Intentionally omit /usr/local/bin to ensure real luca is not found
+    # Intentionally omit /usr/local/bin to ensure real luca is not found.
+    # bats runs without a TTY so the non-interactive path is exercised.
     run env PATH="$no_luca_bin:/usr/bin:/bin" \
         "$REPO_ROOT/post-checkout" prev_ref new_ref 1
 
-    assert_output --partial "installing"
+    assert_success
+    assert_output --partial "Non-interactive environment"
+    assert_output --partial "skipping automatic installation"
+    assert_output --partial "terminal"
 }
 
 # ---------------------------------------------------------------------------
@@ -142,15 +146,29 @@ setup() {
     refute_output --partial "installing"
 }
 
-@test "version check: luca version mismatch triggers reinstall with mismatch message" {
+@test "version check, no-tty: version mismatch shows warning with installed and required versions" {
     cp "$FIXTURE_DIR/Lucafile" "$FAKE_REPO/Lucafile"
     echo "v2.0.0" > "$FAKE_REPO/.luca-version"  # differs from MOCK_LUCA_VERSION (v1.0.0)
 
     run "$REPO_ROOT/post-checkout" prev_ref new_ref 1
 
+    assert_output --partial "Non-interactive environment"
     assert_output --partial "version mismatch"
     assert_output --partial "v1.0.0"
     assert_output --partial "v2.0.0"
+    assert_output --partial "terminal"
+}
+
+@test "version check, no-tty: version mismatch still runs luca install" {
+    cp "$FIXTURE_DIR/Lucafile" "$FAKE_REPO/Lucafile"
+    echo "v2.0.0" > "$FAKE_REPO/.luca-version"  # differs from MOCK_LUCA_VERSION (v1.0.0)
+
+    run "$REPO_ROOT/post-checkout" prev_ref new_ref 1
+
+    assert_success
+    assert_output --partial "Tools synchronized successfully"
+    run grep "luca install --quiet --no-install-post-checkout-git-hook" "$MOCK_LUCA_CALL_LOG"
+    assert_success
 }
 
 @test "version check: no .luca-version file skips version check" {

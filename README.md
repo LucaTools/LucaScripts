@@ -190,13 +190,21 @@ flowchart TD
     FindRoot --> CheckLucafile{Lucafile exists<br/>in repo root?}
 
     CheckLucafile -->|No| Exit2([Exit: no Lucafile])
-    CheckLucafile -->|Yes| CheckLuca{luca command<br/>available?}
+    CheckLucafile -->|Yes| CheckLuca{luca installed &<br/>version correct?}
 
-    CheckLuca -->|No| LogNotFound["Log: not found, installing"]
-    CheckLuca -->|Yes| CheckVersion{".luca-version"<br/>matches installed?}
+    CheckLuca -->|Yes| RunInstall
+    CheckLuca -->|No| CheckTTY{Interactive<br/>terminal?}
 
-    CheckVersion -->|Yes or no file| RunInstall
-    CheckVersion -->|No| LogMismatch["Log: version mismatch<br/>(installed vs required)"]
+    CheckTTY -->|"No TTY (e.g. GUI Git client)"| LucaMissing{luca<br/>installed?}
+    LucaMissing -->|No| WarnNoTTYAbsent["⚠️ Non-interactive: luca absent<br/>skipping install — run from terminal"]
+    LucaMissing -->|"Yes, wrong version"| WarnNoTTYMismatch["⚠️ Non-interactive: version mismatch<br/>skipping self-update — run from terminal"]
+
+    WarnNoTTYAbsent --> Exit3([Exit: skip — no binary available])
+    WarnNoTTYMismatch --> RunInstall
+
+    CheckTTY -->|TTY present| LucaMissing2{luca<br/>installed?}
+    LucaMissing2 -->|No| LogNotFound["Log: not found, installing"]
+    LucaMissing2 -->|"Yes, wrong version"| LogMismatch["Log: version mismatch<br/>(installed vs required)"]
 
     LogNotFound --> Download[Download & run<br/>install.sh]
     LogMismatch --> Download
@@ -211,16 +219,16 @@ flowchart TD
     CheckResult -->|Yes| Success[✅ Tools synchronized]
     CheckResult -->|No| Warning[⚠️ Some tools may<br/>have failed]
 
-    Success --> NotifyPath
-    Warning --> NotifyPath
-
-    NotifyPath["ℹ️ PATH will update<br/>on next prompt"]
-    NotifyPath --> Exit3([Exit: done])
+    Success --> Exit4([Exit: done])
+    Warning --> Exit4
 
     style Exit1 fill:#FFE4B5
     style Exit2 fill:#FFE4B5
+    style Exit3 fill:#FFE4B5
     style ErrorExit fill:#FFB6C1
     style Success fill:#90EE90
+    style WarnNoTTYAbsent fill:#FFE4B5
+    style WarnNoTTYMismatch fill:#FFE4B5
 ```
 
 ---
@@ -336,8 +344,14 @@ sequenceDiagram
     G->>PC: Trigger post-checkout
     PC->>PC: Check for Lucafile
     PC->>PC: Check luca version vs .luca-version
-    PC->>IS: Run install.sh if missing or version mismatch
-    IS-->>PC: Done
+    alt TTY present and update needed
+        PC->>IS: Run install.sh
+        IS-->>PC: Done
+    else No TTY and luca absent
+        PC->>PC: ⚠️ Skip — non-interactive, no binary
+    else No TTY and version mismatch
+        PC->>PC: ⚠️ Skip self-update — non-interactive
+    end
     PC->>L: luca install --quiet
     L->>L: Install/update tools
     L-->>PC: Done

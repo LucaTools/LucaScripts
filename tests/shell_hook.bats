@@ -105,6 +105,43 @@ setup() {
     assert_output --partial "$project/.luca/tools"
 }
 
+@test "update_path: replaces entry when switching between two projects with .luca/tools" {
+    local project_a="$BATS_TEST_TMPDIR/project_a"
+    local project_b="$BATS_TEST_TMPDIR/project_b"
+    mkdir -p "$project_a/.luca/tools" "$project_b/.luca/tools"
+
+    run bash -c "
+        export HOME='$TEST_HOME'
+        export SHELL=/bin/bash
+        source '$REPO_ROOT/shell_hook.sh'
+        cd '$project_a' && update_path
+        cd '$project_b' && update_path
+        echo \"\$PATH\"
+    "
+
+    assert_output --partial "$project_b/.luca/tools"
+    refute_output --partial "$project_a/.luca/tools"
+}
+
+@test "update_path: switching back to first project removes second project entry" {
+    local project_a="$BATS_TEST_TMPDIR/project_a"
+    local project_b="$BATS_TEST_TMPDIR/project_b"
+    mkdir -p "$project_a/.luca/tools" "$project_b/.luca/tools"
+
+    run bash -c "
+        export HOME='$TEST_HOME'
+        export SHELL=/bin/bash
+        source '$REPO_ROOT/shell_hook.sh'
+        cd '$project_a' && update_path
+        cd '$project_b' && update_path
+        cd '$project_a' && update_path
+        echo \"\$PATH\"
+    "
+
+    assert_output --partial "$project_a/.luca/tools"
+    refute_output --partial "$project_b/.luca/tools"
+}
+
 @test "update_path: non-luca PATH entries are never removed" {
     local empty_dir="$BATS_TEST_TMPDIR/empty"
     mkdir -p "$empty_dir"

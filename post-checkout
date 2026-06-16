@@ -129,8 +129,10 @@ log_info "Found $FOUND_SPEC, synchronizing tools..."
 
 # Check if Luca is installed and version is correct, install/update if not
 if ! is_luca_installed || ! is_luca_version_correct; then
-    if [ ! -t 0 ]; then
-        # No TTY — sudo cannot prompt for a password (e.g. GUI Git client).
+    if ! { true < /dev/tty; } 2>/dev/null; then
+        # No controlling terminal — sudo cannot prompt for a password (e.g. GUI Git client).
+        # Git always redirects stdin to /dev/null for hooks, so [ -t 0 ] is always false;
+        # opening /dev/tty is the reliable way to test for an accessible terminal session.
         # Skip the self-update and fall through to luca install below.
         if ! is_luca_installed; then
             log_warning "Non-interactive environment detected (e.g. GUI Git client). Luca is not installed — skipping automatic installation. Please run the setup from a terminal."

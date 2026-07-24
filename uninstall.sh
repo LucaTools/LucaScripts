@@ -9,7 +9,7 @@
 
 TOOL_NAME="Luca"
 BIN_NAME="luca"
-INSTALL_DIR="${INSTALL_DIR:-/usr/local/bin}"
+INSTALL_DIR="${INSTALL_DIR:-$HOME/.local/bin}"
 TOOL_FOLDER=".luca"
 TOOL_DIR="$HOME/$TOOL_FOLDER"
 SHELL_HOOK_SCRIPT_PATH="$TOOL_DIR/shell_hook.sh"
@@ -160,6 +160,30 @@ if [ -n "$SHELL_RC_FILE" ] && [ -f "$SHELL_RC_FILE" ]; then
     fi
 else
     print_warning "Shell configuration file not found: $SHELL_RC_FILE"
+fi
+
+# =============================================================================
+# REMOVE PATH EXPORT
+# =============================================================================
+
+print_header "REMOVING PATH EXPORT"
+
+PATH_EXPORT_LINE="export PATH=\"$INSTALL_DIR:\$PATH\""
+
+if [ -n "$SHELL_RC_FILE" ] && [ -f "$SHELL_RC_FILE" ]; then
+    if grep -Fq "$PATH_EXPORT_LINE" "$SHELL_RC_FILE"; then
+        print_info "Found PATH export in $SHELL_RC_FILE, removing..."
+
+        temp_file=$(mktemp)
+
+        grep -v -F "# Added by $TOOL_NAME installer to make $BIN_NAME available on PATH" "$SHELL_RC_FILE" | grep -v -F "$PATH_EXPORT_LINE" > "$temp_file"
+
+        mv "$temp_file" "$SHELL_RC_FILE"
+
+        print_success "PATH export removed from $SHELL_RC_FILE"
+    else
+        print_info "No PATH export found in $SHELL_RC_FILE"
+    fi
 fi
 
 # =============================================================================

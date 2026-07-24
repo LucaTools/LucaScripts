@@ -10,7 +10,7 @@
 
 TOOL_NAME="Luca"
 BIN_NAME="luca"
-INSTALL_DIR="${INSTALL_DIR:-/usr/local/bin}"
+INSTALL_DIR="${INSTALL_DIR:-$HOME/.local/bin}"
 TOOL_FOLDER=".luca"
 VERSION_FILE="${PWD}/.luca-version"
 ORGANIZATION="LucaTools"
@@ -247,6 +247,46 @@ sudo_if_install_dir_not_writeable "mv $EXTRACTED_BIN $EXECUTABLE_FILE"
 sudo_if_install_dir_not_writeable "chmod +x $EXECUTABLE_FILE"
 
 echo "✅ $TOOL_NAME ($REQUIRED_EXECUTABLE_VERSION) successfully installed to $INSTALL_DIR"
+
+# =============================================================================
+# PATH SETUP
+# =============================================================================
+
+# Detect the shell RC file to use for the PATH export
+INSTALL_PATH_SHELL_RC=""
+case "$SHELL" in
+*/bash)
+    INSTALL_PATH_SHELL_RC="$HOME/.bashrc"
+    ;;
+*/zsh)
+    INSTALL_PATH_SHELL_RC="$HOME/.zshrc"
+    ;;
+esac
+
+PATH_EXPORT_LINE="export PATH=\"$INSTALL_DIR:\$PATH\""
+
+# Ensure $INSTALL_DIR is on PATH, both for this session and future ones
+case ":$PATH:" in
+*":$INSTALL_DIR:"*)
+    # Already on PATH, nothing to do
+    ;;
+*)
+    if [ -n "$INSTALL_PATH_SHELL_RC" ]; then
+        if [ ! -f "$INSTALL_PATH_SHELL_RC" ] || ! grep -Fq "$PATH_EXPORT_LINE" "$INSTALL_PATH_SHELL_RC"; then
+            echo "🔧 Adding $INSTALL_DIR to PATH in $INSTALL_PATH_SHELL_RC"
+            {
+                echo ""
+                echo "# Added by $TOOL_NAME installer to make $BIN_NAME available on PATH"
+                echo "$PATH_EXPORT_LINE"
+            } >> "$INSTALL_PATH_SHELL_RC"
+        fi
+    else
+        echo "⚠️  WARNING: Could not detect shell RC file to add $INSTALL_DIR to PATH."
+        echo "    Please add it manually, e.g.: $PATH_EXPORT_LINE"
+    fi
+    export PATH="$INSTALL_DIR:$PATH"
+    ;;
+esac
 
 # =============================================================================
 # SHELL HOOK SETUP

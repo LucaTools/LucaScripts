@@ -252,14 +252,15 @@ echo "✅ $TOOL_NAME ($REQUIRED_EXECUTABLE_VERSION) successfully installed to $I
 # PATH SETUP
 # =============================================================================
 
-# Detect the shell RC file to use for the PATH export
-INSTALL_PATH_SHELL_RC=""
+# Detect the current shell and its RC file (used here and in the
+# "installation complete" summary below)
+SHELL_PROFILE=""
 case "$SHELL" in
 */bash)
-    INSTALL_PATH_SHELL_RC="$HOME/.bashrc"
+    SHELL_PROFILE="$HOME/.bashrc"
     ;;
 */zsh)
-    INSTALL_PATH_SHELL_RC="$HOME/.zshrc"
+    SHELL_PROFILE="$HOME/.zshrc"
     ;;
 esac
 
@@ -271,14 +272,14 @@ case ":$PATH:" in
     # Already on PATH, nothing to do
     ;;
 *)
-    if [ -n "$INSTALL_PATH_SHELL_RC" ]; then
-        if [ ! -f "$INSTALL_PATH_SHELL_RC" ] || ! grep -Fq "$PATH_EXPORT_LINE" "$INSTALL_PATH_SHELL_RC"; then
-            echo "🔧 Adding $INSTALL_DIR to PATH in $INSTALL_PATH_SHELL_RC"
+    if [ -n "$SHELL_PROFILE" ]; then
+        if [ ! -f "$SHELL_PROFILE" ] || ! grep -Fq "$PATH_EXPORT_LINE" "$SHELL_PROFILE"; then
+            echo "🔧 Adding $INSTALL_DIR to PATH in $SHELL_PROFILE"
             {
                 echo ""
                 echo "# Added by $TOOL_NAME installer to make $BIN_NAME available on PATH"
                 echo "$PATH_EXPORT_LINE"
-            } >> "$INSTALL_PATH_SHELL_RC"
+            } >> "$SHELL_PROFILE"
         fi
     else
         echo "⚠️  WARNING: Could not detect shell RC file to add $INSTALL_DIR to PATH."
@@ -409,22 +410,11 @@ fi
 echo ""
 echo "💡 To start using Luca:"
 
-# Detect the current shell and set the appropriate RC file
-SHELL_PROFILE=""
-
-case "$SHELL" in
-*/bash)
-    SHELL_PROFILE="$HOME/.bashrc"
-    ;;
-*/zsh)
-    SHELL_PROFILE="$HOME/.zshrc"
-    ;;
-*)
+if [ -z "$SHELL_PROFILE" ]; then
     echo "WARNING: Unsupported shell: $SHELL"
     echo "Manual setup may be required. Supported shells: bash, zsh"
     exit 1
-    ;;
-esac
+fi
 
 echo "   1. Restart your terminal or run: source $SHELL_PROFILE"
 echo "   2. Run: $BIN_NAME --help"

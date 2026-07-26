@@ -25,7 +25,7 @@ flowchart TB
     end
 
     subgraph Artifacts["📦 Installed Artifacts"]
-        EXE["/usr/local/bin/luca"]
+        EXE["~/.local/bin/luca<br/>(default, overridable via INSTALL_DIR)"]
         HOOK["~/.luca/shell_hook.sh"]
         GITHOOK[".git/hooks/post-checkout"]
         RCFILE["~/.bashrc or ~/.zshrc"]
@@ -95,9 +95,12 @@ flowchart TD
     CompareVersion -->|No| Download
     
     Download[📥 Download ZIP from<br/>GitHub releases] --> Extract[📦 Extract ZIP]
-    Extract --> InstallBin[🚀 Move to /usr/local/bin<br/>chmod +x]
+    Extract --> InstallBin[🚀 Move to ~/.local/bin<br/>chmod +x]
     
-    InstallBin --> SetupHook[🔧 Setup Shell Hook]
+    InstallBin --> SetupPath{"~/.local/bin<br/>on PATH?"}
+    SetupPath -->|No| AddPath[🔧 Append PATH export<br/>to RC file]
+    SetupPath -->|Yes| SetupHook
+    AddPath --> SetupHook[🔧 Setup Shell Hook]
     
     subgraph ShellHookSetup["Shell Hook Setup"]
         SetupHook --> CreateDir[Create ~/.luca/]
@@ -247,7 +250,7 @@ flowchart TD
     GetVersion --> RemoveExe
     WarnNoExe --> RemoveExe
     
-    RemoveExe[🗑️ Remove<br/>/usr/local/bin/luca]
+    RemoveExe[🗑️ Remove<br/>~/.local/bin/luca]
     RemoveExe --> DetectShell{Detect shell}
     
     DetectShell -->|Bash| UseBashrc[Use ~/.bashrc]
@@ -262,8 +265,15 @@ flowchart TD
     CheckHook -->|Yes| RemoveHook[Remove hook line<br/>from RC file]
     CheckHook -->|No| InfoNoHook[ℹ️ No hook found]
     
-    RemoveHook --> RemoveDir
-    InfoNoHook --> RemoveDir
+    RemoveHook --> CheckPathExport
+    InfoNoHook --> CheckPathExport
+    
+    CheckPathExport{PATH export<br/>in RC file?}
+    CheckPathExport -->|Yes| RemovePathExport[Remove PATH export<br/>from RC file]
+    CheckPathExport -->|No| InfoNoPathExport[ℹ️ No PATH export found]
+    
+    RemovePathExport --> RemoveDir
+    InfoNoPathExport --> RemoveDir
     
     RemoveDir{~/.luca/<br/>exists?}
     RemoveDir -->|Yes| DeleteDir[🗑️ rm -rf ~/.luca/]
@@ -282,7 +292,7 @@ flowchart TD
 ```mermaid
 flowchart LR
     subgraph System["System Locations"]
-        BIN["/usr/local/bin/"]
+        BIN["~/.local/bin/<br/>(default, overridable via INSTALL_DIR)"]
         BIN --> LUCA["luca (executable)"]
     end
     
@@ -327,7 +337,7 @@ sequenceDiagram
     Note over U,L: First-time Setup
     U->>T: curl ... | bash install.sh
     IS->>IS: Download luca binary
-    IS->>IS: Install to /usr/local/bin
+    IS->>IS: Install to ~/.local/bin (no sudo needed)
     IS->>SH: Download shell_hook.sh
     SH->>T: Modify ~/.zshrc
     IS->>PC: Install git hook (if in repo)

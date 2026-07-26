@@ -10,7 +10,7 @@
 
 TOOL_NAME="Luca"
 BIN_NAME="luca"
-INSTALL_DIR="${INSTALL_DIR:-/usr/local/bin}"
+INSTALL_DIR="${INSTALL_DIR:-$HOME/.local/bin}"
 TOOL_FOLDER=".luca"
 VERSION_FILE="${PWD}/.luca-version"
 ORGANIZATION="LucaTools"
@@ -249,6 +249,47 @@ sudo_if_install_dir_not_writeable "chmod +x $EXECUTABLE_FILE"
 echo "✅ $TOOL_NAME ($REQUIRED_EXECUTABLE_VERSION) successfully installed to $INSTALL_DIR"
 
 # =============================================================================
+# PATH SETUP
+# =============================================================================
+
+# Detect the current shell and its RC file (used here and in the
+# "installation complete" summary below)
+SHELL_PROFILE=""
+case "$SHELL" in
+*/bash)
+    SHELL_PROFILE="$HOME/.bashrc"
+    ;;
+*/zsh)
+    SHELL_PROFILE="$HOME/.zshrc"
+    ;;
+esac
+
+PATH_EXPORT_LINE="export PATH=\"$INSTALL_DIR:\$PATH\""
+
+# Ensure $INSTALL_DIR is on PATH, both for this session and future ones
+case ":$PATH:" in
+*":$INSTALL_DIR:"*)
+    # Already on PATH, nothing to do
+    ;;
+*)
+    if [ -n "$SHELL_PROFILE" ]; then
+        if [ ! -f "$SHELL_PROFILE" ] || ! grep -Fq "$PATH_EXPORT_LINE" "$SHELL_PROFILE"; then
+            echo "🔧 Adding $INSTALL_DIR to PATH in $SHELL_PROFILE"
+            {
+                echo ""
+                echo "# Added by $TOOL_NAME installer to make $BIN_NAME available on PATH"
+                echo "$PATH_EXPORT_LINE"
+            } >> "$SHELL_PROFILE"
+        fi
+    else
+        echo "⚠️  WARNING: Could not detect shell RC file to add $INSTALL_DIR to PATH."
+        echo "    Please add it manually, e.g.: $PATH_EXPORT_LINE"
+    fi
+    export PATH="$INSTALL_DIR:$PATH"
+    ;;
+esac
+
+# =============================================================================
 # SHELL HOOK SETUP
 # =============================================================================
 
@@ -369,22 +410,11 @@ fi
 echo ""
 echo "💡 To start using Luca:"
 
-# Detect the current shell and set the appropriate RC file
-SHELL_PROFILE=""
-
-case "$SHELL" in
-*/bash)
-    SHELL_PROFILE="$HOME/.bashrc"
-    ;;
-*/zsh)
-    SHELL_PROFILE="$HOME/.zshrc"
-    ;;
-*)
+if [ -z "$SHELL_PROFILE" ]; then
     echo "WARNING: Unsupported shell: $SHELL"
     echo "Manual setup may be required. Supported shells: bash, zsh"
     exit 1
-    ;;
-esac
+fi
 
 echo "   1. Restart your terminal or run: source $SHELL_PROFILE"
 echo "   2. Run: $BIN_NAME --help"
